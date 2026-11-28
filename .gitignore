@@ -1,0 +1,10 @@
+# Compiled Java files: javac creates these; they can always be rebuilt
+*.class
+out/
+
+# IntelliJ settings: personal to your machine
+.idea/
+*.iml
+
+# macOS hidden file
+.DS_Store

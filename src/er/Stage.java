@@ -1,0 +1,5 @@
+package er;
+
+public enum Stage {
+    AWAITING_TRIAGE, BEING_TRIAGED, IN_LIMBO, BEING_INVESTIGATED, DONE
+}
