@@ -28,17 +28,17 @@ public enum MedicalCondition {
 
     public Wing getWing() { return wing; }
 
-    /** Picks a random investigation time within this condition's range. */
+    /* Picks a random investigation time within this condition's range. */
     public int randomInvestigationMinutes() {
-        // +1 because nextInt's upper bound is excluded
         return ThreadLocalRandom.current().nextInt(minMinutes, maxMinutes + 1);
     }
 
     /** Picks a final outcome using this condition's percentage chances. */
     public Outcome randomOutcome() {
-        int roll = ThreadLocalRandom.current().nextInt(100); // 0 to 99
-        if (roll < homeChance) return Outcome.HOME;
-        if (roll < homeChance + observationChance) return Outcome.OBSERVATION;
+        int chance = ThreadLocalRandom.current().nextInt(100);
+
+        if (chance < homeChance) return Outcome.HOME;
+        if (chance < homeChance + observationChance) return Outcome.OBSERVATION;
         return Outcome.WARD;
     }
 
@@ -46,9 +46,9 @@ public enum MedicalCondition {
      * Converts input text such as "chest pain" into a Condition.
      * Returns null if the text isn't one of the 4 conditions.
      */
-    public static MedicalCondition fromText(String text) {
-        for (MedicalCondition c : values()) {
-            if (c.label.equalsIgnoreCase(text.trim())) return c;
+    public static MedicalCondition fromLabel(String text) {
+        for (MedicalCondition condition : values()) {
+            if (condition.label.equalsIgnoreCase(text.trim())) return condition;
         }
         return null;
     }
