@@ -34,7 +34,7 @@ public class Patient {
 
     /* Moves the patient to a new stage and restarts the stage timer. */
     public void setStage(Stage newStage) {
-        stage = newStage;
+        this.stage = newStage;
         stageStartTime = System.currentTimeMillis();
         if (newStage == Stage.DONE) finishTime = stageStartTime;
     }
