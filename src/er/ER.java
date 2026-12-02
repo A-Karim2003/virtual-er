@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -39,6 +40,10 @@ public class ER {
     private void start() {
         try (ServerSocket serverSocket = new ServerSocket(PORT)) {
             System.out.println("ER open on port " + PORT);
+
+            Dashboard dashboard = new Dashboard(this);
+            new Thread(() -> dashboard.refreshEverySecond()).start();
+
 
             while (true) {
                 Socket clientSocket = serverSocket.accept();   // waits for a client
@@ -110,11 +115,8 @@ public class ER {
         String id = "P" + nextIdNumber++;
         Patient patient = new Patient(id, name, dateOfBirth, condition, firstStage);
         patients.put(id, patient);
-        System.out.println("Registered " + id + ": " + name);   // temporary, until the dashboard exists
         return patient;
     }
-
-    // ---------------- NEW: wings and limbo ----------------
 
     /* Creates a wing's queue of free cubicles, numbered 1 to N (5 for Majors, 10 for Minors). */
     private static BlockingQueue<Integer> createCubicles(Wing wing) {
@@ -123,6 +125,11 @@ public class ER {
             cubicles.add(i);
         }
         return cubicles;
+    }
+
+    /* Every patient, in arrival order. Callers must hold the ER's lock while reading them. */
+    Collection<Patient> getPatients() {
+        return patients.values();
     }
 
     /*
@@ -136,7 +143,6 @@ public class ER {
         try {
             Integer cubicle = cubicles.poll();  // try for a free cubicle without waiting
             if (cubicle == null) {
-                System.out.println(patient.getId() + " in limbo: " + patient.getWing() + " is full");
                 cubicle = cubicles.take();               // wait in limbo until a cubicle is freed
             }
 
@@ -157,13 +163,11 @@ public class ER {
    ensuring it never reads partially updated patient data. */
     private synchronized void changeStage(Patient patient, Stage stage) {
         patient.setStage(stage);
-        System.out.println(patient.getId() + " -> " + stage);   // temporary
     }
 
     /* Records a patient's final outcome and ends their journey. */
     private synchronized void finishPatient(Patient patient, Outcome outcome) {
         patient.setOutcome(outcome);
         patient.setStage(Stage.DONE);
-        System.out.println(patient.getId() + " -> DONE: " + outcome);   // temporary
     }
 }
