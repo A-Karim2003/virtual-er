@@ -59,12 +59,13 @@ public class ER {
         try (clientSocket;
              BufferedReader reader = new BufferedReader(
                      new InputStreamReader(clientSocket.getInputStream()));
-
              PrintWriter writer = new PrintWriter(clientSocket.getOutputStream(), true)) {
 
             String line;
-            while ((line = reader.readLine()) != null) {   // null = client disconnected
-                writer.println(handleMessage(line));
+            while ((line = reader.readLine()) != null) { // null = client disconnected
+                String reply = handleMessage(line);
+
+                if (reply != null) writer.println(reply); // Notifications (TRIAGE_START/DONE) get no reply
             }
         } catch (IOException e) {
             System.out.println("Client connection error: " + e.getMessage());
@@ -78,6 +79,12 @@ public class ER {
         switch (parts[0]) {
             case "AMBULANCE":
                 return handleAmbulance(parts);
+            case "WALK_IN":
+                return handleWalkIn(parts);
+            case "TRIAGE_START":
+                return handleTriageStart(parts);
+            case "TRIAGE_DONE":
+                return handleTriageDone(parts); // starts investigation
             default:
                 return "ERROR|Unknown message";
         }
@@ -100,11 +107,38 @@ public class ER {
         return "OK|" + patient.getId();
     }
 
-    /*
-      Adds a new patient and gives them a unique ID.
-      Returns null if the same person (name + date of birth) is already
-      in the system, so the second booking is ignored.
-     */
+    /* WALK_IN|name|dob|condition  ->  OK|id, DUPLICATE or ERROR|reason
+   Sent by Triage when Reception passes it a patient. */
+    private String handleWalkIn(String[] parts) {
+        if (parts.length != 4) return "ERROR|Expected name, date of birth and condition";
+
+        MedicalCondition condition = MedicalCondition.fromLabel(parts[3]);
+        if (condition == null) return "ERROR|Unknown condition";
+
+        // waits in Triage's queue; no investigation until triage is done
+        Patient patient = registerPatient(parts[1], parts[2], condition, Stage.AWAITING_TRIAGE);
+        if (patient == null) return "DUPLICATE";
+
+        return "OK|" + patient.getId();
+    }
+
+    /* TRIAGE_START|id: a nurse has started triaging this patient. No reply. */
+    private String handleTriageStart(String[] parts) {
+        Patient patient = findPatient(parts[1]);
+        if (patient != null) changeStage(patient, Stage.BEING_TRIAGED);
+        return null;
+    }
+
+    /* TRIAGE_DONE|id: triage finished, so send the patient to their wing. No reply. */
+    private String handleTriageDone(String[] parts) {
+        Patient patient = findPatient(parts[1]);
+        if (patient != null) {
+            changeStage(patient, Stage.IN_LIMBO);              // arrives at wing, same as an ambulance patient
+            new Thread(() -> investigate(patient)).start();    // same wing code as ambulance patients
+        }
+        return null;
+    }
+
     private synchronized Patient registerPatient(String name, String dateOfBirth,
                                                  MedicalCondition condition, Stage firstStage) {
         for (Patient p : patients.values()) {
@@ -116,6 +150,11 @@ public class ER {
         Patient patient = new Patient(id, name, dateOfBirth, condition, firstStage);
         patients.put(id, patient);
         return patient;
+    }
+
+    /* Finds a patient by ID, or null if there is no such patient. */
+    private synchronized Patient findPatient(String id) {
+        return patients.get(id);
     }
 
     /* Creates a wing's queue of free cubicles, numbered 1 to N (5 for Majors, 10 for Minors). */
@@ -143,11 +182,11 @@ public class ER {
         try {
             Integer cubicle = cubicles.poll();  // try for a free cubicle without waiting
             if (cubicle == null) {
-                cubicle = cubicles.take();               // wait in limbo until a cubicle is freed
+                cubicle = cubicles.take();     // wait in limbo until a cubicle is freed
             }
 
             changeStage(patient, Stage.BEING_INVESTIGATED);
-            Thread.sleep(patient.getCondition().randomInvestigationMinutes() * 1000L);   // 1 second = 1 minute
+            Thread.sleep(patient.getCondition().randomInvestigationMinutes() * 1000L);
 
             MedicalCondition condition = patient.getCondition();
             Outcome outcome = condition.randomOutcome();

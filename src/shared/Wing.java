@@ -2,7 +2,7 @@ package shared;
 
 /*
   The two ER wings a patient can be placed in, with each wing's
-  number of cubicles from the brief.
+  number of cubicles
 */
 public enum Wing {
     MAJORS(5),
