@@ -12,12 +12,12 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * The Triage department: the middleman between Reception and the ER.
- * A server for Reception and a client of the ER. Each patient from
- * Reception is registered with the ER, then waits in a queue until one
- * of 3 nurse threads triages them. Every step is reported to the ER,
- * which keeps track of all patients.
+/*
+  The Triage department: the middleman between Reception and the ER.
+  A server for Reception and a client of the ER. Each patient from
+  Reception is registered with the ER, then waits in a queue until one
+  of 3 nurse threads triages them. Every step is reported to the ER,
+  which keeps track of all patients.
  */
 public class Triage {
     private static final int TRIAGE_PORT = 5051;   // Reception connects here
@@ -33,7 +33,7 @@ public class Triage {
         new Triage().start();
     }
 
-    /** Connects to the ER, starts the nurses, then handles Reception. */
+    /* Connects to the ER, starts the nurses, then handles Reception. */
     private void start() {
         try (Socket erSocket = new Socket("localhost", ER_PORT);
              BufferedReader fromER = new BufferedReader(
@@ -58,9 +58,9 @@ public class Triage {
         }
     }
 
-    /** Accepts Reception's connection and processes incoming patient messages. */
+    /* Accepts Reception's connection and processes incoming patient messages. */
     private void readPatientsFromReception(ServerSocket serverSocket, BufferedReader fromER) throws IOException {
-        try (Socket receptionSocket = serverSocket.accept();   // waits for Reception
+        try (Socket receptionSocket = serverSocket.accept();
              BufferedReader fromReception = new BufferedReader(
                      new InputStreamReader(receptionSocket.getInputStream()))) {
 
@@ -74,9 +74,9 @@ public class Triage {
         }
     }
 
-    /**
-     * Registers one patient from Reception with the ER, then adds them to
-     * the waiting queue. Reception sends: PATIENT|name|dob|condition
+    /*
+       Registers one patient from Reception with the ER, then adds them to
+       the waiting queue. Reception sends: PATIENT|name|dob|condition
      */
     private void registerAndQueue(String line, BufferedReader fromER) throws IOException {
         String[] parts = line.split("\\|");
@@ -97,7 +97,6 @@ public class Triage {
         }
     }
 
-    /** Runs in each of the 3 nurse threads: triages the next waiting patient, forever. */
     private void nurseWork() {
         try {
             while (true) {

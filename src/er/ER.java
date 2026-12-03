@@ -17,9 +17,9 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 
 /*
-  The ER server: the hospital's control room.
-  Accepts connections from Triage and Ambulances, gives each client its
-  own thread, and keeps the record of every patient in the department.
+
+  The ER server: Accepts connections from Triage and Ambulances, gives each
+  client its own thread, and keeps the record of every patient in the department.
   All changes to patients go through this class's synchronized methods.
 */
 public class ER {
@@ -36,7 +36,7 @@ public class ER {
         new ER().start();
     }
 
-    /** Accepts clients forever, starting one thread per client. */
+    /* Accepts clients forever, starting one thread per client. */
     private void start() {
         try (ServerSocket serverSocket = new ServerSocket(PORT)) {
             System.out.println("ER open on port " + PORT);
@@ -62,7 +62,7 @@ public class ER {
              PrintWriter writer = new PrintWriter(clientSocket.getOutputStream(), true)) {
 
             String line;
-            while ((line = reader.readLine()) != null) { // null = client disconnected
+            while ((line = reader.readLine()) != null) {
                 String reply = handleMessage(line);
 
                 if (reply != null) writer.println(reply); // Notifications (TRIAGE_START/DONE) get no reply
@@ -108,7 +108,7 @@ public class ER {
     }
 
     /* WALK_IN|name|dob|condition  ->  OK|id, DUPLICATE or ERROR|reason
-   Sent by Triage when Reception passes it a patient. */
+       Sent by Triage when Reception passes it a patient. */
     private String handleWalkIn(String[] parts) {
         if (parts.length != 4) return "ERROR|Expected name, date of birth and condition";
 
@@ -133,8 +133,8 @@ public class ER {
     private String handleTriageDone(String[] parts) {
         Patient patient = findPatient(parts[1]);
         if (patient != null) {
-            changeStage(patient, Stage.IN_LIMBO);              // arrives at wing, same as an ambulance patient
-            new Thread(() -> investigate(patient)).start();    // same wing code as ambulance patients
+            changeStage(patient, Stage.IN_LIMBO);
+            new Thread(() -> investigate(patient)).start();
         }
         return null;
     }

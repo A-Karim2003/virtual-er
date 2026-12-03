@@ -80,3 +80,10 @@ public class Ambulance {
         }
     }
 }
+
+
+/*
+java -cp out ambulance.Ambulance "Tom Reed" "1960-01-20" "Head Injury"
+java -cp out ambulance.Ambulance "Tom Reed" "1960-01-20" "Head Injury"
+java -cp out ambulance.Ambulance "Kate Bell" "1985-05-05" "Broken Arm"
+*/

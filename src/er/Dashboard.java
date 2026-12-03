@@ -8,7 +8,7 @@ package er;
  * halfway through an update.
  */
 public class Dashboard {
-    private static final String CLEAR_SCREEN = "\033[H\033[2J";
+    private static final String CLEAR_SCREEN = "\033[H\033[2J\033[3J";
     private static final String ROW_FORMAT = "%-45s| %-16s| %-14s| %-15s| %-19s| %-16s%n";
 
     private final ER er;
