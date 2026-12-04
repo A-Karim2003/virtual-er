@@ -70,6 +70,8 @@ public class Ambulance {
                 System.out.println("Accepted: " + name + " is patient " + reply.substring(3));
             } else if (reply.equals("DUPLICATE")) {
                 System.out.println("Ignored: " + name + " is already in the ER");
+            } else if (reply.equals("CLOSED")) {
+                System.out.println("Refused: the ER has closed");
             } else {
                 System.out.println("ER replied: " + reply);
             }

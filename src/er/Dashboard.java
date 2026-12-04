@@ -8,7 +8,7 @@ package er;
  * halfway through an update.
  */
 public class Dashboard {
-    private static final String CLEAR_SCREEN = "\033[H\033[2J\033[3J";
+    private static final String CLEAR_SCREEN = "\033[H\033[2J";
     private static final String ROW_FORMAT = "%-45s| %-16s| %-14s| %-15s| %-19s| %-16s%n";
 
     private final ER er;
@@ -17,12 +17,22 @@ public class Dashboard {
         this.er = er;
     }
 
-    /** Runs in its own thread: redraws the table once a second. */
+    /*
+     Runs in its own thread: redraws the table once a second,
+     and ends the run once the ER is finished.
+    */
     public void refreshEverySecond() {
         while (true) {
-            String table = buildTable();              // reads patients while holding the lock
-            System.out.print(CLEAR_SCREEN + table);   // prints after the lock is released
+            boolean finished = er.isFinished();       // check first, so the last table shows everyone done
+            String table = buildTable();             // reads patients while holding the lock
+            System.out.print(CLEAR_SCREEN + table);  // prints after the lock is released
             System.out.flush();
+
+            if (finished) {
+                System.out.println();
+                System.out.println(er.buildStatistics());
+                System.exit(0);
+            }
 
             try {
                 Thread.sleep(1000);

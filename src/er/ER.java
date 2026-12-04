@@ -32,6 +32,10 @@ public class ER {
     private final BlockingQueue<Integer> majorsCubicles = createCubicles(Wing.MAJORS);
     private final BlockingQueue<Integer> minorsCubicles = createCubicles(Wing.MINORS);
 
+    private boolean closed = false;    // true once Triage sends END, so no new ambulances
+    private int limboIncidents = 0;   // how many times a patient found their wing full
+    private long totalLimboSeconds = 0;    // total time all patients spent waiting in limbo
+
     public static void main(String[] args) {
         new ER().start();
     }
@@ -85,14 +89,18 @@ public class ER {
                 return handleTriageStart(parts);
             case "TRIAGE_DONE":
                 return handleTriageDone(parts); // starts investigation
+            case "END":
+                return handleEnd();             // Triage has finished, so close to new patients
             default:
                 return "ERROR|Unknown message";
         }
     }
 
     // Ambulance skips first 2 stages
-    /* AMBULANCE|name|dob|condition  ->  OK|id, DUPLICATE or ERROR|reason */
+    /* AMBULANCE|name|dob|condition  ->  OK|id, DUPLICATE, CLOSED or ERROR|reason */
     private String handleAmbulance(String[] parts) {
+        if (isClosed()) return "CLOSED"; // ambulances must arrive before the ER closes
+
         if (parts.length != 4) return "ERROR|Expected name, date of birth and condition";
 
         MedicalCondition condition = MedicalCondition.fromLabel(parts[3]);
@@ -139,6 +147,13 @@ public class ER {
         return null;
     }
 
+    /* every walk-in has been triaged. Stop accepting ambulances.
+       Patients still in the wings carry on. */
+    private String handleEnd() {
+        closeForNewPatients();
+        return null;
+    }
+
     private synchronized Patient registerPatient(String name, String dateOfBirth,
                                                  MedicalCondition condition, Stage firstStage) {
         for (Patient p : patients.values()) {
@@ -182,7 +197,9 @@ public class ER {
         try {
             Integer cubicle = cubicles.poll();  // try for a free cubicle without waiting
             if (cubicle == null) {
+                long limboStartTime = System.currentTimeMillis(); // the wing is full
                 cubicle = cubicles.take();     // wait in limbo until a cubicle is freed
+                recordLimbo((System.currentTimeMillis() - limboStartTime) / 1000);
             }
 
             changeStage(patient, Stage.BEING_INVESTIGATED);
@@ -208,5 +225,59 @@ public class ER {
     private synchronized void finishPatient(Patient patient, Outcome outcome) {
         patient.setOutcome(outcome);
         patient.setStage(Stage.DONE);
+    }
+
+    // ---------------- closing and statistics ---------------- //
+
+    /* Called when Triage sends END: from now on, ambulances are turned away. */
+    private void closeForNewPatients() {
+        closed = true;
+    }
+
+    private boolean isClosed() {
+        return closed;
+    }
+
+    /* Adds one limbo incident and the time that patient waited (many investigation threads call this). */
+    private synchronized void recordLimbo(long secondsWaited) {
+        limboIncidents++;
+        totalLimboSeconds += secondsWaited;
+    }
+
+    /* True once the ER is closed AND every patient has a final outcome. Checked by the Dashboard. */
+    synchronized boolean isFinished() {
+        if (!closed) return false;
+        for (Patient patient : patients.values()) {
+            if (patient.getStage() != Stage.DONE) return false;
+        }
+        return true;
+    }
+
+    synchronized String buildStatistics() {
+        int majorsCount = 0;
+        int minorsCount = 0;
+        long majorsTotalSeconds = 0;
+        long minorsTotalSeconds = 0;
+
+        for (Patient patient : patients.values()) {
+            if (patient.getWing() == Wing.MAJORS) {
+                majorsCount++;
+                majorsTotalSeconds += patient.totalSeconds();
+            } else {
+                minorsCount++;
+                minorsTotalSeconds += patient.totalSeconds();
+            }
+        }
+
+        long majorsAverage = (majorsCount == 0) ? 0 : majorsTotalSeconds / majorsCount;
+        long minorsAverage = (minorsCount == 0) ? 0 : minorsTotalSeconds / minorsCount;
+
+        return "========== ER CLOSED: STATISTICS (times in minutes) ==========\n"
+                + "Patients seen:                 " + patients.size() + "\n"
+                + "Majors / Minors:               " + majorsCount + " / " + minorsCount + "\n"
+                + "Average completion (Majors):   " + majorsAverage + "\n"
+                + "Average completion (Minors):   " + minorsAverage + "\n"
+                + "Limbo incidents:               " + limboIncidents + "\n"
+                + "Total time in limbo:           " + totalLimboSeconds + "\n";
     }
 }
